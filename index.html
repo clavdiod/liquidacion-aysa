@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Liquidación AySA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0}
+/* Una columna de trabajo: subir factura → revisar números → copiar mensajes e imágenes */
+:root{
+  --bg:#f3f6f7; --panel:#ffffff; --ink:#152a33; --muted:#5b6f78; --line:#d6e0e4;
+  --accent:#0b6e8a; --accent-soft:#e1f0f5; --hl:#fff36b; --ok:#2f7d4f;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1a1f; --panel:#16252c; --ink:#e3eef2; --muted:#93a8b1; --line:#2a3d46;
+  --accent:#5fc0de; --accent-soft:#163a47; --hl:#8a7d00; --ok:#6fcf97; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1a1f; --panel:#16252c; --ink:#e3eef2; --muted:#93a8b1; --line:#2a3d46;
+  --accent:#5fc0de; --accent-soft:#163a47; --hl:#8a7d00; --ok:#6fcf97; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5}
+.wrap{max-width:720px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+h1{font-size:22px;font-weight:600;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:2px 0 0;font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card h2{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+.drop{border:1.5px dashed var(--accent);background:var(--accent-soft);border-radius:8px;padding:18px;text-align:center;cursor:pointer;color:var(--ink)}
+.drop strong{color:var(--accent)}
+.drop input{display:none}
+.status{font-size:13px;color:var(--muted);margin:0}
+.status.ok{color:var(--ok)} .status.err{color:#c0392b}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+input[type=text]{font-family:var(--mono);font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-width:0;font-variant-numeric:tabular-nums}
+input:focus-visible,button:focus-visible,.drop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tblwrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;text-align:right;white-space:nowrap}
+th{font-family:var(--sans);font-weight:500;color:var(--muted);font-size:12px}
+td:first-child,th:first-child{text-align:left;font-family:var(--sans)}
+tr.tot td{border-top:1.5px solid var(--ink);font-weight:500}
+td.hl{background:var(--hl)}
+.check{font-size:13px;margin:0}
+.msg{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.msg:first-of-type{border-top:0;padding-top:0}
+.msg h3{margin:0;font-size:15px;font-weight:600}
+.to{font-size:13px;color:var(--muted);margin:0}
+pre{white-space:pre-wrap;margin:0;font-family:var(--sans);font-size:14px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;user-select:all}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button{font-family:var(--sans);font-size:14px;font-weight:500;padding:8px 14px;border-radius:6px;border:1px solid var(--accent);background:var(--panel);color:var(--accent);cursor:pointer}
+a.btn{font-size:14px;font-weight:500;padding:8px 14px;border-radius:6px;border:1px solid var(--accent);color:var(--accent);text-decoration:none;display:inline-block}
+button.pri{background:var(--accent);color:var(--panel)}
+img.cuadro{width:100%;border:1px solid var(--line);border-radius:6px;background:#fff}
+.hint{font-size:12px;color:var(--muted);margin:0}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Liquidación AySA</h1>
+    <p class="sub">Subí el PDF del mes y se arma el reparto, los cuadros y los mensajes. El impuesto se reparte proporcional al subtotal de cada unidad.</p>
+  </header>
+
+  <section class="card">
+    <h2>1 · Factura</h2>
+    <label class="drop" for="pdf" tabindex="0" id="dropzone">
+      <span><strong>Elegí el PDF de AySA</strong><br>o arrastralo acá</span>
+      <input type="file" id="pdf" accept="application/pdf">
+    </label>
+    <p class="status" id="status">Subí la factura del mes para empezar.</p>
+  </section>
+
+  <details class="card" id="cfgBox">
+    <summary><h2 style="display:inline">Configuración (una sola vez)</h2></summary>
+    <p class="hint">Queda guardada solo en este celu.</p>
+    <div class="grid">
+      <label for="n12">Propietario Un1 y Un2<input type="text" id="n12" placeholder="Apellido"></label>
+      <label for="n3">Propietario Un3<input type="text" id="n3" placeholder="Apellido"></label>
+      <label for="n4">Propietario Un4<input type="text" id="n4" placeholder="Apellido"></label>
+      <label for="firma">Tu firma<input type="text" id="firma" placeholder="Nombre"></label>
+      <label for="mailName">Saludo del mail (Un1+Un2)<input type="text" id="mailName" placeholder="Nombre"></label>
+      <label for="waName">Saludo del WhatsApp (Un3)<input type="text" id="waName" placeholder="Nombre"></label>
+      <label for="alias">Alias para transferir<input type="text" id="alias" placeholder="alias"></label>
+    </div>
+  </details>
+
+  <section class="card">
+    <h2>2 · Datos (podés corregirlos a mano)</h2>
+    <div class="grid">
+      <label for="vto">Vencimiento<input type="text" id="vto" inputmode="numeric"></label>
+      <label for="doc">Nro Doc.<input type="text" id="doc"></label>
+      <label for="s1">Subtotal Un1<input type="text" id="s1" inputmode="decimal"></label>
+      <label for="s2">Subtotal Un2<input type="text" id="s2" inputmode="decimal"></label>
+      <label for="s3">Subtotal Un3<input type="text" id="s3" inputmode="decimal"></label>
+      <label for="s4">Subtotal Un4<input type="text" id="s4" inputmode="decimal"></label>
+      <label for="tax">Tasas e impuestos<input type="text" id="tax" inputmode="decimal"></label>
+      <label for="total">Total factura<input type="text" id="total" inputmode="decimal"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>3 · Reparto</h2>
+    <div class="tblwrap"><table id="tbl"></table></div>
+    <p class="check" id="check"></p>
+  </section>
+
+  <section class="card">
+    <h2>4 · Para enviar</h2>
+    <div class="msg">
+      <h3>Mail (Un1 + Un2)</h3>
+      <p class="to">Asunto</p>
+      <pre id="mailSubj"></pre>
+      <p class="to">Texto</p>
+      <pre id="mailBody"></pre>
+      <div class="row">
+        <button type="button" class="pri" id="shareMail">Compartir con factura y cuadro</button>
+        <button type="button" data-copy="mailBody">Copiar texto</button>
+        <button type="button" data-copy="mailSubj">Copiar asunto</button>
+      </div>
+
+      <img class="cuadro" id="imgMail" alt="Cuadro de reparto para el mail">
+      <div class="row"><button type="button" data-img="imgMail">Copiar imagen</button></div>
+      <p class="hint">Compartir abre el menú del celu: elegí Outlook y ahí elegís la cuenta y el destinatario. Si no toma el asunto, copialo con el botón de arriba.</p>
+      <p class="status" id="shareMsg"></p>
+    </div>
+    <div class="msg">
+      <h3>WhatsApp (Un3)</h3>
+      <pre id="waBody"></pre>
+      <div class="row"><button type="button" class="pri" id="shareWa">Compartir con factura y cuadro</button><button type="button" data-copy="waBody">Copiar texto</button></div>
+      <img class="cuadro" id="imgWa" alt="Cuadro de reparto con la unidad 3 resaltada">
+      <div class="row"><button type="button" data-img="imgWa">Copiar imagen</button></div>
+      <p class="hint">Compartir abre el menú del celu: elegí WhatsApp y el contacto.</p>
+      <p class="status" id="shareWaMsg"></p>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</body>
+</html>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+const CFG=["n12","n3","n4","firma","mailName","waName","alias"];
+const cfg=k=>$(k).value.trim();
+const NAMESf=()=>[cfg("n12"),cfg("n12"),cfg("n3"),cfg("n4")];
+let pdfFile=null;
+const MESES=["ENERO","FEBRERO","MARZO","ABRIL","MAYO","JUNIO","JULIO","AGOSTO","SEPTIEMBRE","OCTUBRE","NOVIEMBRE","DICIEMBRE"];
+const $=id=>document.getElementById(id);
+
+
+function parseAr(s){if(s==null)return NaN;s=String(s).replace(/[$\s]/g,"");if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");return parseFloat(s);}
+function c(n){return Math.round(n*100);}
+function fmt(cents){const neg=cents<0;cents=Math.abs(cents);const e=Math.floor(cents/100),d=String(cents%100).padStart(2,"0");return (neg?"-":"")+e.toString().replace(/\B(?=(\d{3})+(?!\d))/g,".")+","+d;}
+function fmtPlain(cents){return Math.floor(cents/100)+","+String(cents%100).padStart(2,"0");}
+
+function calc(){
+  const subs=[1,2,3,4].map(i=>c(parseAr($("s"+i).value)));
+  const tax=c(parseAr($("tax").value));
+  if(subs.some(isNaN)||isNaN(tax))return null;
+  const S=subs.reduce((a,b)=>a+b,0);
+  const taxes=subs.map(s=>Math.round(s*tax/S));
+  taxes[3]=tax-taxes[0]-taxes[1]-taxes[2];
+  const tots=subs.map((s,i)=>s+taxes[i]);
+  return {subs,taxes,tots,S,tax,T:S+tax};
+}
+
+function render(){
+  const r=calc();const tbl=$("tbl");
+  $("imgMail").hidden=$("imgWa").hidden=!r;
+  if(!r){tbl.innerHTML="";$("check").textContent="Todavía no hay datos: subí la factura.";return;}
+  const head=`<tr><th></th><th>Un1</th><th>Un2</th><th>Un3</th><th>Un4</th><th>Total</th></tr><tr><th></th>${NAMESf().map(n=>`<th>${n}</th>`).join("")}<th></th></tr>`;
+  const row=(lbl,a,tot,cls="",hl=false)=>`<tr class="${cls}"><td>${lbl}</td>${a.map((v,i)=>`<td class="${hl&&i===2?"hl":""}">${fmt(v)}</td>`).join("")}<td>${fmt(tot)}</td></tr>`;
+  tbl.innerHTML=head+row("Subtotal",r.subs,r.S)+row("Impuesto",r.taxes,r.tax)+row("Total",r.tots,r.T,"tot",true)+
+    `<tr><td>Un1+Un2</td><td colspan="2" style="text-align:center">${fmt(r.tots[0]+r.tots[1])}</td><td colspan="3"></td></tr>`;
+  const fact=c(parseAr($("total").value));
+  const ck=$("check");
+  if(isNaN(fact)){ck.textContent="";}
+  else if(fact===r.T){ck.textContent="✓ Cierra exacto con el total de la factura ($ "+fmt(fact)+").";ck.style.color="var(--ok)";}
+  else{ck.textContent="Ojo: el reparto suma $ "+fmt(r.T)+" y la factura dice $ "+fmt(fact)+". Revisá los datos.";ck.style.color="#c0392b";}
+  const vto=$("vto").value.trim();const m=vto.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const ddmm=m?m[1]+"/"+m[2]:vto;const mes=m?MESES[+m[2]-1]+" "+m[3]:"";
+  $("mailSubj").textContent="Factura AYSA - "+mes;
+  $("mailBody").textContent=`Hola ${cfg("mailName")}, buen día.\nTe adelanto la factura de AYSA que vence el próximo ${ddmm}, lo tuyo serían ${fmt(r.tots[0]+r.tots[1])}\nGracias.\n\nSaludos, ${cfg("firma")}.`;
+  $("waBody").textContent=`Hola ${cfg("waName")}, te paso la factura de AYSA de este mes y el detalle de cada unidad. Vence el ${ddmm} y lo de ustedes sería ${fmtPlain(r.tots[2])}\n\nEl alias es ${cfg("alias")}\nGracias`;
+  $("imgMail").src=draw(r,false,vto);$("imgWa").src=draw(r,true,vto);
+}
+
+function draw(r,hl,vto){
+  const S=2,cols=[300,150,150,150,150,150],x0=20*S,xs=[x0];cols.forEach(w=>xs.push(xs[xs.length-1]+w*S));
+  const rowh=40*S,rows=hl?5:7,W=xs[6]+20*S,H=40*S+rowh*rows;
+  const cv=document.createElement("canvas");cv.width=W;cv.height=H;const g=cv.getContext("2d");
+  g.fillStyle="#fff";g.fillRect(0,0,W,H);g.textBaseline="middle";
+  const F=(b)=>(b?"600 ":"400 ")+(22*S)+"px Carlito, Calibri, 'IBM Plex Sans', Arial, sans-serif";
+  const txt=(t,j,y,bold,left)=>{g.font=F(bold);g.fillStyle="#000";const w=g.measureText(t).width;
+    const x=j===0?xs[0]+6*S:(left?xs[j]+10*S:xs[j+1]-10*S-w);g.fillText(t,x,y+rowh/2);};
+  let y=20*S;
+  const data=[["Vto "+vto,"Un1","Un2","Un3","Un4",""],["Nro Doc. "+$("doc").value.trim(),...NAMESf(),"Total"],
+    ["Subtotal",...r.subs.map(fmt),fmt(r.S)],["Impuesto",...r.taxes.map(fmt),fmt(r.tax)],["",...r.tots.map(fmt),fmt(r.T)],null,["Total Un1+Un2",fmt(r.tots[0]+r.tots[1])]];
+  if(hl)data.length=5;
+  data.forEach((row,i)=>{
+    if(!row){y+=rowh;return;}
+    if(i===4){g.fillStyle="#000";g.fillRect(x0,y-S,xs[6]-x0,2*S);
+      if(hl){g.fillStyle="#FFFF00";g.fillRect(xs[3]+4*S,y+4*S,xs[4]-xs[3]-8*S,rowh-8*S);}}
+    if(i===6){g.fillStyle="#D9D9D9";g.fillRect(xs[1]+4*S,y+4*S,xs[2]-xs[1]-8*S,rowh-8*S);g.strokeStyle="#000";g.lineWidth=S;g.strokeRect(xs[1]+4*S,y+4*S,xs[2]-xs[1]-8*S,rowh-8*S);}
+    row.forEach((t,j)=>{if(t)txt(t,j,y,(i===0||i===6)&&j===0,i<2);});
+    if(i===4){g.fillStyle="#000";g.fillRect(x0,y+rowh-S,xs[6]-x0,2*S);g.fillRect(x0,y+rowh+3*S,xs[6]-x0,S);}
+    y+=rowh;});
+  return cv.toDataURL("image/png");
+}
+
+function parseText(t){
+  const out={};const rows=[...t.matchAll(/^\s*\d{10}\s+\d\s+(\d{3})\s+\S+\s+\S+\s+[\d.]+\s+.*?(\d[\d.]*,\d{2})\s*$/gm)];
+  rows.forEach(m=>{const n=+m[1];if(n>=1&&n<=4)out["s"+n]=m[2];});
+  let m=t.match(/Total Tasas e Impuestos\s+\$\s*([\d.,]+)/);if(m)out.tax=m[1];
+  m=t.match(/Vencimiento\s+(\d{2}\/\d{2}\/\d{4})/);if(m)out.vto=m[1];
+  m=t.match(/LSP\s+([0-9A-Z]{8,})/);if(m)out.doc=m[1];
+  m=t.match(/Total Liquidaci[oó]n:?\s+\$\s*([\d.,]+)/)||t.match(/Total a pagar\s+\$\s*([\d.,]+)/);if(m)out.total=m[1];
+  return out;
+}
+
+async function loadPdf(file){
+  const st=$("status");st.className="status";st.textContent="Leyendo "+file.name+"…";
+  try{
+    const buf=new Uint8Array(await file.arrayBuffer());
+    const doc=await pdfjsLib.getDocument({data:buf}).promise;let all="";
+    for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p);const tc=await pg.getTextContent();all+=tc.items.map(i=>i.str+(i.hasEOL?"\n":" ")).join("")+"\n";}
+    const d=parseText(all);const need=["s1","s2","s3","s4","tax","vto"];const miss=need.filter(k=>!d[k]);
+    ["vto","doc","s1","s2","s3","s4","tax","total"].forEach(k=>{$(k).value=d[k]||"";});
+    render();
+    if(miss.length){st.className="status err";st.textContent="No encontré algunos datos en el PDF. Completalos a mano en el paso 2.";}
+    else{st.className="status ok";st.textContent="Listo: datos tomados de "+file.name+". Revisalos en el paso 2.";}
+  }catch(e){st.className="status err";st.textContent="No pude leer ese PDF. Probá de nuevo o cargá los números a mano.";}
+}
+
+$("pdf").addEventListener("change",e=>{const f=e.target.files[0];if(f){pdfFile=f;loadPdf(f);}});
+const dz=$("dropzone");
+dz.addEventListener("dragover",e=>e.preventDefault());
+dz.addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f){pdfFile=f;loadPdf(f);}});
+dz.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("pdf").click();}});
+["vto","doc","s1","s2","s3","s4","tax","total"].forEach(k=>$(k).addEventListener("input",render));
+let saved={};try{saved=JSON.parse(localStorage.getItem("aysaCfg")||"{}");}catch(e){}
+CFG.forEach(k=>{$(k).value=saved[k]||"";$(k).addEventListener("input",()=>{const o={};CFG.forEach(x=>o[x]=cfg(x));try{localStorage.setItem("aysaCfg",JSON.stringify(o));}catch(e){}render();});});
+if(!saved.n12)$("cfgBox").open=true;
+function dataUrlFile(u,name){const bin=atob(u.split(",")[1]),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new File([a],name,{type:"image/png"});}
+async function share(imgId,textId,title,msgId){
+  const msg=$(msgId);msg.className="status";msg.textContent="";
+  if(!calc()){msg.className="status err";msg.textContent="Primero subí la factura.";return;}
+  const files=[dataUrlFile($(imgId).src,"cuadro-aysa.png")];if(pdfFile)files.unshift(pdfFile);
+  const data={files,text:$(textId).textContent};if(title)data.title=title;
+  try{
+    if(navigator.canShare&&navigator.canShare({files})){await navigator.share(data);}
+    else if(navigator.share){await navigator.share({text:data.text,title});msg.textContent="Este navegador no deja compartir archivos: adjuntalos a mano.";}
+    else{msg.className="status err";msg.textContent="Este navegador no tiene el menú compartir. Abrí la página en Chrome.";}
+  }catch(e){if(e.name!=="AbortError"){msg.className="status err";msg.textContent="No se pudo compartir. Probá de nuevo o usá Copiar.";}}
+}
+$("shareMail").addEventListener("click",()=>share("imgMail","mailBody",$("mailSubj").textContent,"shareMsg"));
+$("shareWa").addEventListener("click",()=>share("imgWa","waBody","","shareWaMsg"));
+
+document.querySelectorAll("[data-copy]").forEach(b=>b.addEventListener("click",async()=>{
+  const el=$(b.dataset.copy);const old=b.textContent;
+  try{await navigator.clipboard.writeText(el.textContent);b.textContent="Copiado";}
+  catch(e){const s=getSelection(),rg=document.createRange();rg.selectNodeContents(el);s.removeAllRanges();s.addRange(rg);b.textContent="Seleccionado, copialo";}
+  setTimeout(()=>b.textContent=old,1800);}));
+document.querySelectorAll("[data-img]").forEach(b=>b.addEventListener("click",async()=>{
+  const old=b.textContent;
+  try{const u=$(b.dataset.img).src,bin=atob(u.split(",")[1]),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);const blob=new Blob([arr],{type:"image/png"});await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);b.textContent="Imagen copiada";}
+  catch(e){b.textContent="Mantené apretada la imagen";}
+  setTimeout(()=>b.textContent=old,2200);}));
+
+render();
+</script>
+</body>
+</html>
