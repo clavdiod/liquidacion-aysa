@@ -44,6 +44,8 @@ th{font-family:var(--sans);font-weight:500;color:var(--muted);font-size:12px}
 td:first-child,th:first-child{text-align:left;font-family:var(--sans)}
 tr.tot td{border-top:1.5px solid var(--ink);font-weight:500}
 td.hl{background:var(--hl)}
+.up{color:#c0392b}.down{color:var(--ok)}
+button.x{border:0;padding:2px 6px;color:var(--muted);background:none;font-size:13px}
 .check{font-size:13px;margin:0}
 .msg{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
 .msg:first-of-type{border-top:0;padding-top:0}
@@ -138,6 +140,12 @@ img.cuadro{width:100%;border:1px solid var(--line);border-radius:6px;background:
       <p class="status" id="shareWaMsg"></p>
     </div>
   </section>
+  <section class="card">
+    <h2>5 · Historial</h2>
+    <p class="hint">Total con impuestos por unidad y por mes. Cada factura se guarda una sola vez, aunque la subas de nuevo. Queda guardado en este celu.</p>
+    <div class="tblwrap"><table id="hist"></table></div>
+    <p class="check" id="histMsg"></p>
+  </section>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -153,10 +161,25 @@ function idb(){return new Promise((ok,ko)=>{const r=indexedDB.open("aysa",1);r.o
 async function idbSet(k,v){const db=await idb();return new Promise((ok,ko)=>{const t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=ok;t.onerror=()=>ko(t.error);});}
 async function idbGet(k){const db=await idb();return new Promise((ok,ko)=>{const q=db.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error);});}
 const FIELDS=["vto","doc","s1","s2","s3","s4","tax","total"];
-async function saveLast(){try{const v={};FIELDS.forEach(k=>v[k]=$(k).value);await idbSet("last",{name:pdfFile?pdfFile.name:"",blob:pdfFile||null,v});}catch(e){}}
+async function saveLast(){try{const v={};FIELDS.forEach(k=>v[k]=$(k).value);await idbSet("last",{name:pdfFile?pdfFile.name:"",blob:pdfFile||null,v});}catch(e){}await saveHist();}
+function vtoKey(v){const m=(v||"").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return m?m[3]+m[2]+m[1]:"";}
+async function getHist(){try{return (await idbGet("hist"))||[];}catch(e){return [];}}
+async function saveHist(){const r=calc();const doc=$("doc").value.trim(),vto=$("vto").value.trim();if(!r||!doc||!vtoKey(vto))return;
+  const h=await getHist();const rec={doc,vto,tots:r.tots,T:r.T};const i=h.findIndex(x=>x.doc===doc);if(i>=0)h[i]=rec;else h.push(rec);
+  try{await idbSet("hist",h);}catch(e){}renderHist();}
+let delArm=null;
+async function renderHist(){const h=(await getHist()).sort((a,b)=>vtoKey(a.vto).localeCompare(vtoKey(b.vto)));const t=$("hist");
+  if(!h.length){t.innerHTML="";$("histMsg").textContent="Todavía no hay meses guardados.";return;}$("histMsg").textContent="";
+  const pct=(a,b)=>{if(!b)return"";const p=(a-b)/b*100;return `<br><span class="${p>0?"up":"down"}" style="font-size:11px">${p>0?"+":""}${p.toFixed(1).replace(".",",")}%</span>`;};
+  const N=NAMESf();
+  t.innerHTML=`<tr><th>Mes</th><th>Un1 ${N[0]}</th><th>Un2 ${N[1]}</th><th>Un3 ${N[2]}</th><th>Un4 ${N[3]}</th><th>Total</th><th></th></tr>`+
+    h.map((x,i)=>{const p=h[i-1];const m=x.vto.match(/\/(\d{2})\/(\d{4})/);const mes=MESES[+m[1]-1].slice(0,3)+" "+m[2];
+      return `<tr><td>${mes}</td>${x.tots.map((v,j)=>`<td>${fmt(v)}${p?pct(v,p.tots[j]):""}</td>`).join("")}<td><b>${fmt(x.T)}</b>${p?pct(x.T,p.T):""}</td><td><button type="button" class="x" data-del="${x.doc}" aria-label="Borrar ${mes}">${delArm===x.doc?"¿Borrar?":"✕"}</button></td></tr>`;}).join("");
+  t.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",async()=>{const d=b.dataset.del;
+    if(delArm!==d){delArm=d;renderHist();return;}delArm=null;const h2=(await getHist()).filter(x=>x.doc!==d);try{await idbSet("hist",h2);}catch(e){}renderHist();}));}
 async function loadLast(){try{const l=await idbGet("last");if(!l)return;FIELDS.forEach(k=>$(k).value=l.v[k]||"");
   if(l.blob)pdfFile=new File([l.blob],l.name||"factura-aysa.pdf",{type:"application/pdf"});
-  render();const st=$("status");st.className="status ok";st.textContent="Última factura guardada: vence "+(l.v.vto||"?")+(l.name?" ("+l.name+")":"")+". Subí otra para reemplazarla.";}catch(e){}}
+  render();saveHist();const st=$("status");st.className="status ok";st.textContent="Última factura guardada: vence "+(l.v.vto||"?")+(l.name?" ("+l.name+")":"")+". Subí otra para reemplazarla.";}catch(e){}}
 const MESES=["ENERO","FEBRERO","MARZO","ABRIL","MAYO","JUNIO","JULIO","AGOSTO","SEPTIEMBRE","OCTUBRE","NOVIEMBRE","DICIEMBRE"];
 const $=id=>document.getElementById(id);
 
@@ -252,7 +275,7 @@ dz.addEventListener("dragover",e=>e.preventDefault());
 dz.addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f){pdfFile=f;loadPdf(f);}});
 dz.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("pdf").click();}});
 FIELDS.forEach(k=>$(k).addEventListener("input",()=>{render();saveLast();}));
-loadLast();
+loadLast();renderHist();
 let saved={};try{saved=JSON.parse(localStorage.getItem("aysaCfg")||"{}");}catch(e){}
 CFG.forEach(k=>{$(k).value=saved[k]||"";$(k).addEventListener("input",()=>{const o={};CFG.forEach(x=>o[x]=cfg(x));try{localStorage.setItem("aysaCfg",JSON.stringify(o));}catch(e){}render();});});
 if(!saved.n12)$("cfgBox").open=true;
