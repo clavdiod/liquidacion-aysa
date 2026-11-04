@@ -131,10 +131,10 @@ img.cuadro{width:100%;border:1px solid var(--line);border-radius:6px;background:
     <div class="msg">
       <h3>WhatsApp (Un3)</h3>
       <pre id="waBody"></pre>
-      <div class="row"><button type="button" class="pri" id="shareWa">Compartir con factura y cuadro</button><button type="button" data-copy="waBody">Copiar texto</button></div>
+      <div class="row"><button type="button" class="pri" id="shareWa">1 · Compartir cuadro y texto</button><button type="button" class="pri" id="sharePdf">2 · Compartir factura</button><button type="button" data-copy="waBody">Copiar texto</button></div>
       <img class="cuadro" id="imgWa" alt="Cuadro de reparto con la unidad 3 resaltada">
       <div class="row"><button type="button" data-img="imgWa">Copiar imagen</button></div>
-      <p class="hint">Compartir copia el texto y manda la factura y el cuadro. En WhatsApp elegí el contacto y pegá el texto.</p>
+      <p class="hint">WhatsApp no acepta la factura y el cuadro juntos, así que va en dos envíos: primero el cuadro con el texto y después la factura. Si el texto no aparece, ya quedó copiado: pegalo.</p>
       <p class="status" id="shareWaMsg"></p>
     </div>
   </section>
@@ -257,20 +257,23 @@ let saved={};try{saved=JSON.parse(localStorage.getItem("aysaCfg")||"{}");}catch(
 CFG.forEach(k=>{$(k).value=saved[k]||"";$(k).addEventListener("input",()=>{const o={};CFG.forEach(x=>o[x]=cfg(x));try{localStorage.setItem("aysaCfg",JSON.stringify(o));}catch(e){}render();});});
 if(!saved.n12)$("cfgBox").open=true;
 function dataUrlFile(u,name){const bin=atob(u.split(",")[1]),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new File([a],name,{type:"image/png"});}
-async function share(imgId,textId,title,msgId,filesOnly){
+async function share(imgId,textId,title,msgId,mode){
   const msg=$(msgId);msg.className="status";msg.textContent="";
   if(!calc()){msg.className="status err";msg.textContent="Primero subí la factura.";return;}
-  const files=[dataUrlFile($(imgId).src,"cuadro-aysa.png")];if(pdfFile)files.unshift(pdfFile);
+  if(mode==="pdf"&&!pdfFile){msg.className="status err";msg.textContent="No hay PDF cargado: subí la factura.";return;}
+  let files=[dataUrlFile($(imgId).src,"cuadro-aysa.png")];if(pdfFile&&!mode)files.unshift(pdfFile);if(mode==="pdf")files=[pdfFile];
+  const filesOnly=mode==="pdf";
   const data=filesOnly?{files}:{files,text:$(textId).textContent};if(title)data.title=title;
-  if(filesOnly){try{navigator.clipboard.writeText($(textId).textContent).catch(()=>{});}catch(e){}}
+  if(mode==="wa"){try{navigator.clipboard.writeText($(textId).textContent).catch(()=>{});}catch(e){}}
   try{
-    if(navigator.canShare&&navigator.canShare({files})){await navigator.share(data);if(filesOnly){msg.className="status ok";msg.textContent="El texto quedó copiado: pegalo en WhatsApp junto con los archivos.";}}
+    if(navigator.canShare&&navigator.canShare({files})){await navigator.share(data);if(mode==="wa"){msg.className="status ok";msg.textContent="Listo el cuadro. Ahora tocá 2 · Compartir factura.";}}
     else if(navigator.share){await navigator.share({text:data.text,title});msg.textContent="Este navegador no deja compartir archivos: adjuntalos a mano.";}
     else{msg.className="status err";msg.textContent="Este navegador no tiene el menú compartir. Abrí la página en Chrome.";}
   }catch(e){if(e.name!=="AbortError"){msg.className="status err";msg.textContent="No se pudo compartir. Probá de nuevo o usá Copiar.";}}
 }
 $("shareMail").addEventListener("click",()=>share("imgMail","mailBody",$("mailSubj").textContent,"shareMsg"));
-$("shareWa").addEventListener("click",()=>share("imgWa","waBody","","shareWaMsg",true));
+$("sharePdf").addEventListener("click",()=>share("imgWa","waBody","","shareWaMsg","pdf"));
+$("shareWa").addEventListener("click",()=>share("imgWa","waBody","","shareWaMsg","wa"));
 
 document.querySelectorAll("[data-copy]").forEach(b=>b.addEventListener("click",async()=>{
   const el=$(b.dataset.copy);const old=b.textContent;
