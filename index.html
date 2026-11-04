@@ -149,6 +149,14 @@ const CFG=["n12","n3","n4","firma","mailName","waName","alias"];
 const cfg=k=>$(k).value.trim();
 const NAMESf=()=>[cfg("n12"),cfg("n12"),cfg("n3"),cfg("n4")];
 let pdfFile=null;
+function idb(){return new Promise((ok,ko)=>{const r=indexedDB.open("aysa",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error);});}
+async function idbSet(k,v){const db=await idb();return new Promise((ok,ko)=>{const t=db.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=ok;t.onerror=()=>ko(t.error);});}
+async function idbGet(k){const db=await idb();return new Promise((ok,ko)=>{const q=db.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error);});}
+const FIELDS=["vto","doc","s1","s2","s3","s4","tax","total"];
+async function saveLast(){try{const v={};FIELDS.forEach(k=>v[k]=$(k).value);await idbSet("last",{name:pdfFile?pdfFile.name:"",blob:pdfFile||null,v});}catch(e){}}
+async function loadLast(){try{const l=await idbGet("last");if(!l)return;FIELDS.forEach(k=>$(k).value=l.v[k]||"");
+  if(l.blob)pdfFile=new File([l.blob],l.name||"factura-aysa.pdf",{type:"application/pdf"});
+  render();const st=$("status");st.className="status ok";st.textContent="Última factura guardada: vence "+(l.v.vto||"?")+(l.name?" ("+l.name+")":"")+". Subí otra para reemplazarla.";}catch(e){}}
 const MESES=["ENERO","FEBRERO","MARZO","ABRIL","MAYO","JUNIO","JULIO","AGOSTO","SEPTIEMBRE","OCTUBRE","NOVIEMBRE","DICIEMBRE"];
 const $=id=>document.getElementById(id);
 
@@ -234,6 +242,7 @@ async function loadPdf(file){
     render();
     if(miss.length){st.className="status err";st.textContent="No encontré algunos datos en el PDF. Completalos a mano en el paso 2.";}
     else{st.className="status ok";st.textContent="Listo: datos tomados de "+file.name+". Revisalos en el paso 2.";}
+    saveLast();
   }catch(e){st.className="status err";st.textContent="No pude leer ese PDF. Probá de nuevo o cargá los números a mano.";}
 }
 
@@ -242,7 +251,8 @@ const dz=$("dropzone");
 dz.addEventListener("dragover",e=>e.preventDefault());
 dz.addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f){pdfFile=f;loadPdf(f);}});
 dz.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("pdf").click();}});
-["vto","doc","s1","s2","s3","s4","tax","total"].forEach(k=>$(k).addEventListener("input",render));
+FIELDS.forEach(k=>$(k).addEventListener("input",()=>{render();saveLast();}));
+loadLast();
 let saved={};try{saved=JSON.parse(localStorage.getItem("aysaCfg")||"{}");}catch(e){}
 CFG.forEach(k=>{$(k).value=saved[k]||"";$(k).addEventListener("input",()=>{const o={};CFG.forEach(x=>o[x]=cfg(x));try{localStorage.setItem("aysaCfg",JSON.stringify(o));}catch(e){}render();});});
 if(!saved.n12)$("cfgBox").open=true;
