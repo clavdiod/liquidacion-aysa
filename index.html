@@ -178,7 +178,7 @@ async function renderHist(){const h=(await getHist()).sort((a,b)=>vtoKey(a.vto).
   t.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",async()=>{const d=b.dataset.del;
     if(delArm!==d){delArm=d;renderHist();return;}delArm=null;const h2=(await getHist()).filter(x=>x.doc!==d);try{await idbSet("hist",h2);}catch(e){}renderHist();}));}
 async function loadLast(){try{const l=await idbGet("last");if(!l)return;FIELDS.forEach(k=>$(k).value=l.v[k]||"");
-  if(l.blob)pdfFile=new File([l.blob],l.name||"factura-aysa.pdf",{type:"application/pdf"});
+  if(l.blob)pdfFile=new File([await l.blob.arrayBuffer()],"factura-aysa.pdf",{type:"application/pdf"});
   render();saveHist();const st=$("status");st.className="status ok";st.textContent="Última factura guardada: vence "+(l.v.vto||"?")+(l.name?" ("+l.name+")":"")+". Subí otra para reemplazarla.";}catch(e){}}
 const MESES=["ENERO","FEBRERO","MARZO","ABRIL","MAYO","JUNIO","JULIO","AGOSTO","SEPTIEMBRE","OCTUBRE","NOVIEMBRE","DICIEMBRE"];
 const $=id=>document.getElementById(id);
@@ -257,7 +257,7 @@ function parseText(t){
 async function loadPdf(file){
   const st=$("status");st.className="status";st.textContent="Leyendo "+file.name+"…";
   try{
-    const buf=new Uint8Array(await file.arrayBuffer());
+    const ab=await file.arrayBuffer();pdfFile=new File([ab],"factura-aysa.pdf",{type:"application/pdf"});const buf=new Uint8Array(ab.slice(0));
     const doc=await pdfjsLib.getDocument({data:buf}).promise;let all="";
     for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p);const tc=await pg.getTextContent();all+=tc.items.map(i=>i.str+(i.hasEOL?"\n":" ")).join("")+"\n";}
     const d=parseText(all);const need=["s1","s2","s3","s4","tax","vto"];const miss=need.filter(k=>!d[k]);
@@ -269,10 +269,10 @@ async function loadPdf(file){
   }catch(e){st.className="status err";st.textContent="No pude leer ese PDF. Probá de nuevo o cargá los números a mano.";}
 }
 
-$("pdf").addEventListener("change",e=>{const f=e.target.files[0];if(f){pdfFile=f;loadPdf(f);}});
+$("pdf").addEventListener("change",e=>{const f=e.target.files[0];if(f)loadPdf(f);});
 const dz=$("dropzone");
 dz.addEventListener("dragover",e=>e.preventDefault());
-dz.addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f){pdfFile=f;loadPdf(f);}});
+dz.addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)loadPdf(f);});
 dz.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$("pdf").click();}});
 FIELDS.forEach(k=>$(k).addEventListener("input",()=>{render();saveLast();}));
 loadLast();renderHist();
@@ -292,7 +292,7 @@ async function share(imgId,textId,title,msgId,mode){
     if(navigator.canShare&&navigator.canShare({files})){await navigator.share(data);if(mode==="wa"){msg.className="status ok";msg.textContent="Listo el cuadro. Ahora tocá 2 · Compartir factura.";}}
     else if(navigator.share){await navigator.share({text:data.text,title});msg.textContent="Este navegador no deja compartir archivos: adjuntalos a mano.";}
     else{msg.className="status err";msg.textContent="Este navegador no tiene el menú compartir. Abrí la página en Chrome.";}
-  }catch(e){if(e.name!=="AbortError"){msg.className="status err";msg.textContent="No se pudo compartir. Probá de nuevo o usá Copiar.";}}
+  }catch(e){if(e.name!=="AbortError"){msg.className="status err";msg.textContent="No se pudo compartir ("+e.name+"). Probá de nuevo; si sigue, volvé a subir el PDF o usá Copiar.";}}
 }
 $("shareMail").addEventListener("click",()=>share("imgMail","mailBody",$("mailSubj").textContent,"shareMsg"));
 $("sharePdf").addEventListener("click",()=>share("imgWa","waBody","","shareWaMsg","pdf"));
