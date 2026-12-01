@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0}
 /* Una columna de trabajo: subir factura → revisar números → copiar mensajes e imágenes */
 :root{
@@ -126,16 +127,21 @@ img.cuadro{width:100%;border:1px solid var(--line);border-radius:6px;background:
       </div>
 
       <img class="cuadro" id="imgMail" alt="Cuadro de reparto para el mail">
-      <div class="row"><button type="button" data-img="imgMail">Copiar imagen</button></div>
+      <div class="row"><button type="button" data-img="imgMail">Copiar imagen</button><a class="btn" id="dlMail" download="cuadro-aysa.png" href="#">Descargar cuadro</a></div>
       <p class="hint">Compartir abre el menú del celu: elegí Outlook y ahí elegís la cuenta y el destinatario. Si no toma el asunto, copialo con el botón de arriba.</p>
       <p class="status" id="shareMsg"></p>
+      <div id="mailPlanB" hidden style="display:flex;flex-direction:column;gap:8px">
+        <p class="hint">Plan B, en dos envíos al mismo borrador o mail:</p>
+        <div class="row"><button type="button" class="pri" id="shareMailImg">1 · Compartir cuadro y texto</button><button type="button" class="pri" id="shareMailPdf">2 · Compartir factura</button></div>
+        <p class="hint">Si tampoco anda, tocá Descargar cuadro y en Outlook adjuntá el cuadro y el PDF a mano. El texto lo copiás con Copiar texto.</p>
+      </div>
     </div>
     <div class="msg">
       <h3>WhatsApp (Un3)</h3>
       <pre id="waBody"></pre>
       <div class="row"><button type="button" class="pri" id="shareWa">1 · Compartir cuadro y texto</button><button type="button" class="pri" id="sharePdf">2 · Compartir factura</button><button type="button" data-copy="waBody">Copiar texto</button></div>
       <img class="cuadro" id="imgWa" alt="Cuadro de reparto con la unidad 3 resaltada">
-      <div class="row"><button type="button" data-img="imgWa">Copiar imagen</button></div>
+      <div class="row"><button type="button" data-img="imgWa">Copiar imagen</button><a class="btn" id="dlWa" download="cuadro-aysa.png" href="#">Descargar cuadro</a></div>
       <p class="hint">WhatsApp no acepta la factura y el cuadro juntos, así que va en dos envíos: primero el cuadro con el texto y después la factura. Si el texto no aparece, ya quedó copiado: pegalo.</p>
       <p class="status" id="shareWaMsg"></p>
     </div>
@@ -218,7 +224,7 @@ function render(){
   $("mailSubj").textContent="Factura AYSA - "+mes;
   $("mailBody").textContent=`Hola ${cfg("mailName")}, buen día.\nTe adelanto la factura de AYSA que vence el próximo ${ddmm}, lo tuyo serían ${fmt(r.tots[0]+r.tots[1])}\nGracias.\n\nSaludos, ${cfg("firma")}.`;
   $("waBody").textContent=`Hola ${cfg("waName")}, te paso la factura de AYSA de este mes y el detalle de cada unidad. Vence el ${ddmm} y lo de ustedes sería ${fmtPlain(r.tots[2])}\n\nEl alias es ${cfg("alias")}\nGracias`;
-  $("imgMail").src=draw(r,false,vto);$("imgWa").src=draw(r,true,vto);
+  $("imgMail").src=draw(r,false,vto);$("imgWa").src=draw(r,true,vto);$("dlMail").href=$("imgMail").src;$("dlWa").href=$("imgWa").src;
 }
 
 function draw(r,hl,vto){
@@ -287,14 +293,16 @@ async function share(imgId,textId,title,msgId,mode){
   let files=[dataUrlFile($(imgId).src,"cuadro-aysa.png")];if(pdfFile&&!mode)files.unshift(pdfFile);if(mode==="pdf")files=[pdfFile];
   const filesOnly=mode==="pdf";
   const data=filesOnly?{files}:{files,text:$(textId).textContent};if(title)data.title=title;
-  if(mode==="wa"){try{navigator.clipboard.writeText($(textId).textContent).catch(()=>{});}catch(e){}}
+  if(mode==="wa"||mode==="img"){try{navigator.clipboard.writeText($(textId).textContent).catch(()=>{});}catch(e){}}
   try{
-    if(navigator.canShare&&navigator.canShare({files})){await navigator.share(data);if(mode==="wa"){msg.className="status ok";msg.textContent="Listo el cuadro. Ahora tocá 2 · Compartir factura.";}}
+    if(navigator.canShare&&navigator.canShare({files})){await navigator.share(data);if(mode==="wa"||mode==="img"){msg.className="status ok";msg.textContent="Listo el cuadro. Ahora tocá 2 · Compartir factura.";}}
     else if(navigator.share){await navigator.share({text:data.text,title});msg.textContent="Este navegador no deja compartir archivos: adjuntalos a mano.";}
     else{msg.className="status err";msg.textContent="Este navegador no tiene el menú compartir. Abrí la página en Chrome.";}
-  }catch(e){if(e.name!=="AbortError"){msg.className="status err";msg.textContent=e.name==="NotAllowedError"?"Este navegador no deja compartir archivos (NotAllowedError). Abrí la página en Chrome: tocá ⋮ y elegí Abrir en Chrome, o pegá el link en Chrome.":"No se pudo compartir ("+e.name+"). Probá de nuevo o usá Copiar.";}}
+  }catch(e){if(e.name!=="AbortError"){msg.className="status err";msg.textContent=msgId==="shareMsg"?"Este celu no dejó mandar todo junto ("+e.name+"). Usá el plan B de abajo.":"Este celu no dejó compartir ("+e.name+"). Tocá Descargar cuadro y mandalo a mano por WhatsApp con el PDF.";if(msgId==="shareMsg")$("mailPlanB").hidden=false;}}
 }
 $("shareMail").addEventListener("click",()=>share("imgMail","mailBody",$("mailSubj").textContent,"shareMsg"));
+$("shareMailImg").addEventListener("click",()=>share("imgMail","mailBody",$("mailSubj").textContent,"shareMsg","img"));
+$("shareMailPdf").addEventListener("click",()=>share("imgMail","mailBody","","shareMsg","pdf"));
 $("sharePdf").addEventListener("click",()=>share("imgWa","waBody","","shareWaMsg","pdf"));
 $("shareWa").addEventListener("click",()=>share("imgWa","waBody","","shareWaMsg","wa"));
 
