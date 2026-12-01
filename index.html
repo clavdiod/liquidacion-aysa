@@ -292,7 +292,7 @@ async function share(imgId,textId,title,msgId,mode){
     if(navigator.canShare&&navigator.canShare({files})){await navigator.share(data);if(mode==="wa"){msg.className="status ok";msg.textContent="Listo el cuadro. Ahora tocá 2 · Compartir factura.";}}
     else if(navigator.share){await navigator.share({text:data.text,title});msg.textContent="Este navegador no deja compartir archivos: adjuntalos a mano.";}
     else{msg.className="status err";msg.textContent="Este navegador no tiene el menú compartir. Abrí la página en Chrome.";}
-  }catch(e){if(e.name!=="AbortError"){msg.className="status err";msg.textContent="No se pudo compartir ("+e.name+"). Probá de nuevo; si sigue, volvé a subir el PDF o usá Copiar.";}}
+  }catch(e){if(e.name!=="AbortError"){msg.className="status err";msg.textContent=e.name==="NotAllowedError"?"Este navegador no deja compartir archivos (NotAllowedError). Abrí la página en Chrome: tocá ⋮ y elegí Abrir en Chrome, o pegá el link en Chrome.":"No se pudo compartir ("+e.name+"). Probá de nuevo o usá Copiar.";}}
 }
 $("shareMail").addEventListener("click",()=>share("imgMail","mailBody",$("mailSubj").textContent,"shareMsg"));
 $("sharePdf").addEventListener("click",()=>share("imgWa","waBody","","shareWaMsg","pdf"));
